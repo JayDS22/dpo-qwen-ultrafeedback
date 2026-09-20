@@ -1,0 +1,46 @@
+# DPO fine-tune hparams for Qwen2.5-1.5B-Instruct on UltraFeedback binarized.
+# Tuned for a single H100 80GB or A100 80GB. See README for expected numbers.
+
+model:
+  base: Qwen/Qwen2.5-1.5B-Instruct
+  torch_dtype: bfloat16
+  attn_implementation: flash_attention_2  # falls back to sdpa if unavailable
+
+dataset:
+  name: HuggingFaceH4/ultrafeedback_binarized
+  train_split: train_prefs
+  eval_split: test_prefs
+  max_length: 1024        # prompt + chosen/rejected
+  max_prompt_length: 512
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+  bias: none
+
+dpo:
+  beta: 0.1               # KL constraint strength; DPO paper default
+  loss_type: sigmoid      # canonical DPO loss; alternatives: hinge, ipo
+  label_smoothing: 0.0
+  reference_free: false
+
+training:
+  output_dir: out/qwen15b-dpo
+  num_train_epochs: 1
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 16
+  learning_rate: 5.0e-7
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.1
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  optim: adamw_torch_fused
+  bf16: true
+  gradient_checkpointing: true
+  logging_steps: 20
+  save_strategy: epoch
+  eval_strategy: epoch
+  seed: 42
+  report_to: wandb        # set to "none" to disable
