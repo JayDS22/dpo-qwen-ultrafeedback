@@ -8,25 +8,19 @@ Modern LLM personalization runs on preference optimization: user thumbs-up/down,
 
 ## Architecture
 
-```
-┌─────────────────┐   ┌──────────────────┐   ┌──────────────────┐
-│  Qwen2.5-1.5B   │──▶│  DPO Trainer     │──▶│  LoRA adapters   │
-│  Instruct (SFT) │   │  (TRL)           │   │  (rank 16)       │
-└─────────────────┘   │                  │   └────────┬─────────┘
-                      │  beta=0.1        │            │
-┌─────────────────┐   │  lr=5e-7         │            │merge
-│  UltraFeedback  │──▶│  1 epoch         │            ▼
-│  binary prefs   │   │  bs=1, ga=16     │   ┌──────────────────┐
-│  ~60K pairs     │   └──────────────────┘   │  DPO checkpoint  │
-└─────────────────┘                          └────────┬─────────┘
-                                                      │
-                     ┌────────────────────────────────┴──┐
-                     │                                   │
-              ┌──────▼──────┐                    ┌───────▼───────┐
-              │  vLLM serve │                    │  Pairwise     │
-              │  benchmark  │                    │  win-rate vs  │
-              │  tok/s      │                    │  SFT baseline │
-              └─────────────┘                    └───────────────┘
+```mermaid
+flowchart LR
+    base["Qwen2.5-1.5B<br/>Instruct (SFT)"]
+    data["UltraFeedback<br/>binary prefs<br/>~60K pairs"]
+
+    base --> dpo["DPO Trainer (TRL)<br/>beta = 0.1 · lr = 5e-7<br/>1 epoch · bs=1 · grad accum = 16"]
+    data --> dpo
+
+    dpo --> lora["LoRA adapters<br/>(rank 16)"]
+    lora -.merge.-> ckpt["DPO checkpoint"]
+
+    ckpt --> serve["vLLM serve<br/>benchmark tok/s"]
+    ckpt --> eval["Pairwise win-rate<br/>vs SFT baseline"]
 ```
 
 ## Stack
